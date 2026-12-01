@@ -156,18 +156,8 @@ fn relocations_and_symbols() {
         ".byte 0xEB\n.reloc ., R_X86_64_PC8, g-1\n.byte 0\nret",
         "relocated branch is not rel32",
     );
-    elf(
-        "notype",
-        ".text\n.globl g\ng: ret\n",
-        "lea rax, [rip + g]\nret",
-        "is a Unknown symbol",
-    );
-    elf(
-        "elf_local",
-        ".data\nx: .long 7\n.text\n",
-        "mov eax, [rip + x]\nret",
-        "unnamed data of",
-    );
+    elf("notype", ".text\n.globl g\ng: ret\n", "lea rax, [rip + g]\nret", "is a Unknown symbol");
+    elf("elf_local", ".data\nx: .long 7\n.text\n", "mov eax, [rip + x]\nret", "unnamed data of");
     elf(
         "absrel",
         data,

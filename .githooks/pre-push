@@ -1,2 +1,4 @@
 #!/bin/sh
-exec node tools/guard/check-files.mjs --pre-push
+set -e
+node tools/guard/check-files.mjs --pre-push
+cargo fmt --check
