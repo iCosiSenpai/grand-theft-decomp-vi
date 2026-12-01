@@ -19,8 +19,8 @@ Known limits of static recompilation, as stated by others: no generic solution f
 tables and no exception support (XenonRecomp [4]); indirect calls need run-time lookup
 (N64Recomp [5]); self-modifying code needs invalidation at run time (QEMU [6]).
 
-Labels are defined in `AGENTS.md`. Sources [1] and [2]-[6] were read on 2026-12-01; [1]
-is a secondary source.
+Labels are defined in `AGENTS.md`. The sources were consulted on 2026-12-01 through
+automated fetches, not all of them in full; [1] is a secondary source.
 
 1. https://en.wikipedia.org/wiki/Binary_translation
 2. https://github.com/wine-mirror/wine

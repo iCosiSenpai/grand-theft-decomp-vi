@@ -39,8 +39,8 @@ Later experiments should fix them in advance.
 Reproduce: `cargo test -- --nocapture`.
 
 Environment: Windows 11, Rust 1.99.1 (MSVC), Clang 23.1.4 (`x86_64-w64-windows-gnu`),
-an Intel x86-64 CPU. CI repeats the suite on GitHub's Windows runner; the badge in the
-main README shows its current state.
+an Intel x86-64 CPU. The same suite also passed on GitHub's Windows runner with Clang
+20.1.8 (`x86_64-pc-windows-msvc`) and Rust 1.100.0; that runner's CPU was not recorded.
 
 ## What went wrong on the way
 
@@ -70,5 +70,6 @@ main README shows its current state.
 - Guest memory is host memory. Faults, alignment traps, concurrency and self-modifying
   code are out of scope. There is no isolation.
 - Other global symbols must resolve, at link time, to the object that was lifted.
-- Only Clang-produced COFF is exercised end to end. ELF is parsed and tested for
+- Only Clang-produced COFF (two Clang versions, GNU and MSVC targets) is exercised end to
+  end. ELF is parsed and tested for
   refusals and addends, not run. MSVC and GCC output are untested.
