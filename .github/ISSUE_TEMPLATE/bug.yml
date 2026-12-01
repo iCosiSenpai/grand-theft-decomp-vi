@@ -1,0 +1,21 @@
+name: Bug or wrong result
+description: Something liftlab, the tests or the tooling gets wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Source or assembly you wrote yourself, commands, observed and expected result. No game files.
+    validations: { required: true }
+  - type: input
+    id: versions
+    attributes: { label: Commit, Rust and Clang versions }
+    validations: { required: true }
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Inputs
+      options:
+        - label: Nothing in this report comes from a commercial game or leaked material
+          required: true

@@ -1,0 +1,24 @@
+# Private operational centre, third-party checkouts, local agent config
+/plan&research/
+/forks/
+/.claude/settings.local.json
+/.claude/guard.local.json
+/.claude/worktrees/
+CLAUDE.local.md
+
+# Build output
+/target/
+/build/
+*.pdb
+*.obj
+*.o
+*.exe
+*.dll
+*.lib
+*.ilk
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
