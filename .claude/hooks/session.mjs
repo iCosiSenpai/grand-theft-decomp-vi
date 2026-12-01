@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { mainCheckout } from "./guard-rules.mjs";
 
 const root = process.env.CLAUDE_PROJECT_DIR || path.resolve(import.meta.dirname, "../..");
 const ops = path.join(root, "plan&research");
@@ -13,6 +14,13 @@ const git = (...args) => {
   }
 };
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "");
+
+/** The gate runs from .git/hooks; it must match the one in the tree. */
+function installed() {
+  const gate = path.join(mainCheckout(root, fs), ".git/hooks/gate/check-files.mjs");
+  const source = path.join(root, "tools/guard/check-files.mjs");
+  return fs.existsSync(gate) && fs.existsSync(source) && fs.readFileSync(gate, "utf8") === fs.readFileSync(source, "utf8");
+}
 
 const input = JSON.parse(fs.readFileSync(0, "utf8") || "{}");
 if (input.hook_event_name === "PreCompact") {
@@ -34,7 +42,8 @@ if (input.hook_event_name === "PreCompact") {
     hasOps
       ? "Private operational centre present: read plan&research/00-dashboard/{PROJECT_STATUS,CURRENT_CONTEXT,NEXT_ACTIONS,BLOCKERS}.md before starting."
       : "No private operational centre in this checkout (expected in clones and worktrees).",
-    fs.existsSync(path.join(root, ".claude/guard.local.json")) ? "" : "guard.local.json is missing: no protected paths are configured.",
+    fs.existsSync(path.join(mainCheckout(root, fs), ".claude/guard.local.json")) ? "" : "guard.local.json is missing: no protected paths are configured.",
+    installed() ? "" : "The git hooks are missing or out of date: run `node tools/guard/install-hooks.mjs`.",
     input.source === "compact" ? "Context was compacted: verify against git and plan&research/23-context-checkpoints, not the summary alone." : "",
   ].filter(Boolean).join(" ");
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context } }));

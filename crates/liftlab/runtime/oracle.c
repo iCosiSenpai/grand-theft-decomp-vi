@@ -24,9 +24,14 @@ static unsigned failures, checks;
 static uint64_t flags_in(const LiftCpu *c) {
     return 2 | (uint64_t)c->cf | (uint64_t)c->pf << 2 | (uint64_t)c->zf << 6 | (uint64_t)c->sf << 7 | (uint64_t)c->of << 11;
 }
+static LiftCpu frame;        // registers before the helper ran
+static unsigned frame_free;  // registers it may write, as a bit set
 static void seed_flags(LiftCpu *c) {
     uint64_t s = rnd();
     memset(c, 0, sizeof *c);
+    for (int i = 0; i < 16; ++i) c->r[i] = rnd();
+    frame = *c;
+    frame_free = 0;
     if (s >> 32 & 1) c->undef = (uint8_t)(s >> 33 & U_ALL); // some flags already undefined
     c->cf = s & 1; c->pf = s >> 1 & 1; c->zf = s >> 2 & 1; c->sf = s >> 3 & 1; c->of = s >> 4 & 1;
 }
@@ -38,6 +43,8 @@ static void expect(const char *op, unsigned w, uint64_t a, uint64_t b, uint64_t 
     if (!(c->undef & U_ZF)) bad |= c->zf != (hwf >> 6 & 1);
     if (!(c->undef & U_SF)) bad |= c->sf != (hwf >> 7 & 1);
     if (!(c->undef & U_OF)) bad |= c->of != (hwf >> 11 & 1);
+    for (int i = 0; i < 16; ++i)
+        if (!(frame_free >> i & 1)) bad |= c->r[i] != frame.r[i];
     bad |= c->undef != undef; // exact: neither hiding behind "undefined" nor inventing a value
     ++checks;
     if (bad && failures++ < 20)
@@ -117,7 +124,7 @@ static void expect(const char *op, unsigned w, uint64_t a, uint64_t b, uint64_t 
         (void)was;                                                                             \
         uint64_t x = operand(), y = operand(), d = rnd(), ax = x, dx = d, fi = flags_in(c), fo;    \
         T s = (T)y;                                                                                \
-        c->r[0] = x; c->r[2] = d;                                                                  \
+        c->r[0] = x; c->r[2] = d; frame_free = 5;                                                                  \
         __asm__ volatile(SETF #OP " %[s]" GETF : "+a"(ax), "+d"(dx), [fo] "=&r"(fo)                \
                          : [s] "r"(s), [fi] "r"(fi) : "cc", "memory");                             \
         lift_mul1(c, y, W, SIGNED);                                                                \
@@ -137,7 +144,6 @@ static void expect(const char *op, unsigned w, uint64_t a, uint64_t b, uint64_t 
         if (!s) s = 5;                                                                             \
         unsigned __int128 n;                                                                       \
         if (SIGNED) {                                                                              \
-            if ((ST)s == -1) s = 7;                                                                \
             __int128 sn = (__int128)(ST)q * (ST)s, mag = (ST)s < 0 ? -(__int128)(ST)s : (ST)s;     \
             __int128 t = (__int128)(operand() % (uint64_t)mag);                                    \
             sn += sn < 0 ? -t : t;                                                                 \
@@ -147,7 +153,7 @@ static void expect(const char *op, unsigned w, uint64_t a, uint64_t b, uint64_t 
         }                                                                                          \
         ax = (uint64_t)n & mask; dx = (uint64_t)(n >> W) & mask;                                   \
         if (W != 32 && W != 64) { ax |= rnd() & ~mask; dx |= rnd() & ~mask; }                      \
-        c->r[0] = ax; c->r[2] = dx;                                                                \
+        c->r[0] = ax; c->r[2] = dx; frame_free = 5;                                                                \
         __asm__ volatile(SETF #OP " %[s]" GETF : "+a"(ax), "+d"(dx), [fo] "=&r"(fo)                \
                          : [s] "r"(s), [fi] "r"(fi) : "cc", "memory");                             \
         lift_div(c, s, W, SIGNED);                                                                 \
@@ -163,7 +169,7 @@ static void expect(const char *op, unsigned w, uint64_t a, uint64_t b, uint64_t 
         unsigned was = c->undef;                                                                   \
         uint64_t x = rnd(), y = operand(), ax = x, fi = flags_in(c), fo;                           \
         T s = (T)y;                                                                                \
-        c->r[0] = x;                                                                               \
+        c->r[0] = x; frame_free = 1;                                                               \
         __asm__ volatile(SETF INSN " %[s], %%" REG GETF : "+a"(ax), [fo] "=&r"(fo)                 \
                          : [s] "c"(s), [fi] "r"(fi) : "cc", "memory");                             \
         WRITE(0, y);                                                                               \
@@ -177,7 +183,7 @@ static void expect(const char *op, unsigned w, uint64_t a, uint64_t b, uint64_t 
         seed_flags(c);                                                                             \
         unsigned was = c->undef;                                                                   \
         uint64_t x = rnd(), out, fi = flags_in(c), fo;                                             \
-        c->r[0] = x;                                                                               \
+        c->r[0] = x; frame_free = 1;                                                               \
         __asm__ volatile(SETF INSN " %%" REG ", %q[o]" GETF : [o] "=&c"(out), [fo] "=&r"(fo)       \
                          : "a"(x), [fi] "r"(fi) : "cc", "memory");                                 \
         expect("read." REG, W, x, 0, MODEL, out, c, fo, was);                                      \
@@ -231,8 +237,11 @@ int main(int argc, char **argv) {
             seed_flags(c);
             uint64_t x = rnd(), out;
             c->r[0] = x;
+            frame_free = 1;
+            uint64_t fi = flags_in(c);
+            unsigned was = c->undef;
             __asm__ volatile("movzbl %%ah, %%ecx" : "=c"(out) : "a"(x));
-            expect("read.ah", 8, x, 0, RD8H(0), out, c, flags_in(c), c->undef);
+            expect("read.ah", 8, x, 0, RD8H(0), out, c, fi, was);
         }
         DSHIFT(shldl, 32, uint32_t, lift_shld(c, x, z, y, 32));
         DSHIFT(shldq, 64, uint64_t, lift_shld(c, x, z, y, 64));

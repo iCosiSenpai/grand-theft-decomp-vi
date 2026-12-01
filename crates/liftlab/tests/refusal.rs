@@ -188,6 +188,18 @@ fn relocations_and_symbols() {
         "mov eax, 0x11223344\nret\n.reloc f-1, R_X86_64_PC32, x",
         "relocated immediate or displacement",
     );
+    elf(
+        "ifunc",
+        ".text\n.type res,@function\nres: xor eax, eax\nret\n.globl g\n.type g,@gnu_indirect_function\n.set g, res\n",
+        "call g@PLT\nret",
+        "is an IFUNC",
+    );
+    elf(
+        "comdat",
+        ".section .text.g,\"axG\",@progbits,g,comdat\n.globl g\n.type g,@function\ng: ret\n.text\n",
+        "call g@PLT\nret",
+        "is in a COMDAT section",
+    );
 }
 
 /// ELF RELA ignores the stored field; only the addend counts.
@@ -253,6 +265,18 @@ fn ambiguous_functions_and_wrong_files() {
     );
     assert!(Module::parse(b"not an object file").is_err());
     assert!(Module::parse(b"").is_err());
+}
+
+/// A COFF section with an address would shift every symbol in it.
+#[test]
+fn section_addresses_are_refused() {
+    let dir = work_dir("section_address");
+    let mut b = std::fs::read(assemble(&dir, "a", COFF, &format!(".text\n{COFF_FN}ret"))).unwrap();
+    assert!(Module::parse(&b).is_ok());
+    // First section header follows the 20-byte file header; VirtualAddress is at +12.
+    b[20 + 12] = 8;
+    let e = Module::parse(&b).err().expect("refused").to_string();
+    assert!(e.contains("nonzero address"), "{e}");
 }
 
 /// Truncated or corrupted objects must produce errors, never panics.

@@ -1,0 +1,33 @@
+{
+  "rule": "A phase may not start while any item of an earlier phase is open. Items are closed only as done (with evidence) or dropped (with a reason and the owner's decision).",
+  "current": 0,
+  "phases": [
+    {
+      "id": 0,
+      "title": "Foundation and agent infrastructure",
+      "items": [
+        {
+          "id": "P0-00",
+          "title": "Declare every Phase 0 item in this ledger",
+          "state": "open"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "title": "Global research",
+      "items": [
+        {
+          "id": "P1-00",
+          "title": "Declare every Phase 1 item in this ledger",
+          "state": "open"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Architecture and technical strategy",
+      "items": []
+    }
+  ]
+}

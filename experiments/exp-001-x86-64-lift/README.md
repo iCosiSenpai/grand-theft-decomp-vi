@@ -19,9 +19,8 @@ Later experiments should fix them in advance.
   result, 64 bytes of memory, callee-saved registers and stack pointer. Native code runs
   twice so that a nondeterministic fixture fails. Lifted code is built with UBSan traps.
 - **Hardware oracle.** Runtime helpers against the host CPU, 200,000 rounds. For each
-  helper the set of undefined flags must match the expected set exactly.
-- **Refusals.** 32 instruction cases, 19 relocation and symbol cases, 5 from C, and wrong
-  file types, each matched on the reason given (three accept one of two reasons). 3,000
+  helper the set of undefined flags must match exactly and no other register may change.
+- **Refusals.** 32 instruction cases, 21 relocation and symbol cases, 5 from C, and wrong file types, each matched on the reason given (three accept one of two reasons). 3,000
   corrupted objects must not cause a panic.
 - **Mutation.** Planted semantic bugs; each must be caught by the oracle, a trap case or
   the driver. The unmodified code must pass first.
@@ -33,7 +32,7 @@ Later experiments should fix them in advance.
 | No difference between native and lifted | 37 fixtures, 4 levels, 0 failures |
 | Every lifted basic block executed | 162 / 122 / 126 / 121 blocks at O0/O1/O2/Os, 0 not executed |
 | No oracle failure | 20,800,000 comparisons, 0 failures |
-| Every planted bug detected | 76 of 76 |
+| Every planted bug detected | 87 of 87 |
 | No panic on corrupted objects | 3,000 rounds, 0 panics |
 
 Reproduce: `cargo test -- --nocapture`.
@@ -55,13 +54,15 @@ an Intel x86-64 CPU. The same suite also passed on GitHub's Windows runner with 
   construction, and visible return addresses remain a documented limitation.
 - A second review found one more silent mis-lift (a relocation that starts before the
   instruction it patches) and prefixes hidden behind REX. Both are refused now.
+- A third review found two more on unusual objects (COFF sections with an address, IFUNC
+  symbols) and seven fault checks that no test covered. All are refused or tested now.
 - Two fixtures contained their own bugs: a division that faults natively, and a read of
   an uninitialised register.
 
 ## Limitations
 
 - One CPU vendor. Vendor-specific behaviour elsewhere is untested.
-- 76 of 76 says these 76 bugs are caught, nothing more.
+- 87 of 87 says these 87 bugs are caught, nothing more.
 - The oracle covers arithmetic, shifts, multiplication, division and register access.
   Memory, stack, call and condition code handling are covered only through fixtures.
 - AF is not modelled; instructions that read it are refused.
@@ -69,7 +70,9 @@ an Intel x86-64 CPU. The same suite also passed on GitHub's Windows runner with 
   address gets a different value, which is **not** detected.
 - Guest memory is host memory. Faults, alignment traps, concurrency and self-modifying
   code are out of scope. There is no isolation.
-- Other global symbols must resolve, at link time, to the object that was lifted.
+- Other global symbols must resolve, at link time, to the object that was lifted. Weak,
+  COMDAT and IFUNC references are refused.
+- Division faults are checked against fixed cases, not against the CPU.
 - Only Clang-produced COFF (two Clang versions, GNU and MSVC targets) is exercised end to
   end. ELF is parsed and tested for
   refusals and addends, not run. MSVC and GCC output are untested.

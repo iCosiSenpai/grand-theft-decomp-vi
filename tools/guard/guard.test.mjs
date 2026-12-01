@@ -57,6 +57,19 @@ test("protected paths are denied however they are spelled", () => {
     tool("Read", { file_path: "\\\\?\\D:\\Vault\\Private Game\\a" }),
     tool("mcp__fs__read", { url: "file:///D:/Vault/Private%20Game/x" }),
     tool("mcp__fs__list", { root: "D:\\Vault" }),
+    bash("# don't scan everything\ngrep -r x /d/Vault"),
+    bash("cat <<'E' > n.txt\nI don't know\nE\ncd /d/Vault && cat 'Private Game/x'"),
+    bash("if true; then cd /d/Vault; cat 'Private Game/x'; fi"),
+    bash("builtin cd /d/Vault && cat 'Private Game/x'"),
+    bash("bash -c \"cd /d/Vault && ls 'Private Game'\""),
+    bash("bash <<'E'\ncd /d/Vault\ncat 'Private Game/x'\nE"),
+    bash("git -C /d/Vault log -- 'Private Game/x'"),
+    bash("git grep --no-index x /d/Vault"),
+    bash("cmd /c dir /b/s D:\\Vault"),
+    ps("Get-Content (Join-Path D:\\Vault 'Private Game')"),
+    ps("powershell -Command \"Get-ChildItem -Recurse D:\\Vault\""),
+    tool("Read", { file_path: "D:\\Vault\\PRIVAT~1\\x" }),
+    tool("Read", { file_path: "D:\\Vault\\Private Game.\\x" }),
     tool("mcp__ccd_host__reveal_path", { path: "D:\\Vault\\Private Game" }),
     tool("Monitor", { command: "cat '/d/Vault/Private Game/log'" }),
     tool("SomeFutureTool", { where: { file: "D:/Vault/Private Game/x" } }),
@@ -78,6 +91,16 @@ test("unrelated paths and document bodies are allowed", () => {
     tool("Read", { file_path: "D:\\work\\Vault\\private game\\x" }),
     bash("cat /d/Vault/notes.txt"),
     bash("grep -r x ."),
+    bash("sed -n '/^foo.*/p' f"),
+    bash("awk '/a[0-9]/' f"),
+    bash("ls /d/*.txt"),
+    bash("sort -t / -r f"),
+    bash("cat > a.c <<'E'\n/* hi */ int x; /** doc **/\nE"),
+    bash("cat > n.md <<'E'\nI don't think git push --force is fine\nE"),
+    ps("Select-String '/v[0-9]+' f"),
+    ps("Get-ChildItem -Force D:\\"),
+    tool("TodoWrite", { todos: [{ content: "avoid D:\\Vault\\Private Game" }] }),
+    tool("Glob", { pattern: "**/*.rs" }, "D:\\work"),
     tool("Write", { file_path: "D:\\work\\notes.md", content: "never open D:\\Vault\\Private Game" }),
     tool("Agent", { prompt: "do not touch D:\\Vault\\Private Game" }),
     tool("mcp__ccd_turn__update_plan", { items: [{ content: "avoid D:\\Vault\\Private Game" }] }),
@@ -105,19 +128,22 @@ test("destructive commands", () => {
       "git config core.hooksPath /dev/null", "rm -rf /", "rm -rf /*", "rm -rf ~", "rm -rf ~/", "rm -fr C:\\", "rm -rf /c/Users",
       "rm -r -f $HOME", "rm -rf ${HOME}", "rm --recursive --force /", "git commit --no-verif -m x", "git push --forc",
       "git push origin '+main'", "git push origin :main", "git push --delete origin main", "git config --unset core.hooksPath",
-      "git config core.hooksPath .githooks/../x", "echo {} > .claude/guard.local.json", "rm .claude/guard.local.json", "cd x && git push -f"],
+      "git config core.hooksPath .githooks/../x", "echo {} > .claude/guard.local.json", "rm .claude/guard.local.json", "cd x && git push -f",
+      "# don't lose work\ngit push --force origin main", "git commit -m \"say \\\"hi\\\"\" && git push --force", "bash -c 'git push --force'",
+      "git push --prune origin", "git push `\n --force", "Remove-Item `\n -Recurse -Force `\n C:\\", "xargs git push --force", "echo it's; git push -f",
+      "git config core.hooksPath .githooks"],
     ask: ["git reset --hard HEAD~1", "git clean -fdx"],
     allow: ["git push origin main", "git push -u origin feature-f", "rm -rf build", "rm -rf ./target/tmp", "rm -rf /c/work/x/build",
       "git reset HEAD a", "git commit -m 'no verify'", "git commit -m 'explain --no-verify and rm -rf /'", "git push origin fix/force-field",
-      "git config core.hooksPath .githooks", "git config core.hooksPath", "git commit --amend -m x", "git log --grep commit -n 5",
-      "grep -rn guard.local.json tools", "git commit -F - < guard.local.json.md", "git commit -m main", "git push --follow-tags"],
+      "git config core.hooksPath", "git commit --amend -m x", "git log --grep commit -n 5",
+      "grep -rn guard.local.json tools", "git commit -F - < guard.local.json.md", "git commit -m main", "git push --follow-tags", "grep -n guard.local.json README.md > out",
+      "git commit -F - <<'E'\nmentions git push --force and rm -rf /\nE"],
   };
   for (const [want, list] of Object.entries(expectations)) for (const c of list) assert.equal(decide(bash(c)).decision, want, c);
   assert.equal(decide(ps("Remove-Item -Recurse -Force C:\\")).decision, "deny");
   assert.equal(decide(ps("Remove-Item -Recurse -Force .\\build")).decision, "allow");
   assert.equal(decide(tool("Write", { file_path: "D:\\work\\.claude\\guard.local.json" })).decision, "deny");
   assert.equal(decide(tool("Edit", { file_path: "D:\\work\\.claude\\hooks\\guard-rules.mjs" })).decision, "ask");
-  assert.equal(decide(tool("Edit", { file_path: "D:\\work\\.githooks\\pre-push" })).decision, "ask");
 });
 
 test("configuration is validated", () => {
@@ -147,6 +173,14 @@ test("the hook process speaks the PreToolUse protocol and fails closed", () => {
     fs.writeFileSync(config, bad);
     assert.equal(run(ok).status, 2, bad);
   }
+  // A linked worktree has no untracked files of its own.
+  fs.writeFileSync(config, JSON.stringify({ protectedPaths: P }));
+  fs.mkdirSync(path.join(dir, ".git/worktrees/w"), { recursive: true });
+  const tree = tmp("worktree-");
+  fs.writeFileSync(path.join(tree, ".git"), `gitdir: ${path.join(dir, ".git/worktrees/w")}\n`);
+  const linked = spawnSync(process.execPath, [path.join(dir, ".claude/hooks/guard.mjs")], { input: JSON.stringify(bash("cat '/d/Vault/Private Game/a'")), env: { ...process.env, CLAUDE_PROJECT_DIR: tree }, encoding: "utf8" });
+  assert.match(linked.stdout, /"deny"/);
+  fs.rmSync(tree, { recursive: true });
   fs.rmSync(config);
   assert.equal(run(ok).status, 0, "clones have no local configuration");
   fs.writeFileSync(path.join(dir, ".claude/hooks/guard-rules.mjs"), "export const = broken");
@@ -174,9 +208,10 @@ test("file gate", () => {
   assert.deepEqual(checkFile("src/lib.rs", b("fn main() {}")), []);
   assert.deepEqual(checkFile("docs/a.md", b("C:\\Users\\<name>\\x, C:\\Users\\Public\\x, C:\\Users\\user\\x, /home/runner/x")), []);
   assert.deepEqual(checkFile("api.md", b("GET /users/list and mail x@example.com or 1+x@users.noreply.github.com")), []);
-  assert.deepEqual(checkFile("a.png", Buffer.from([0x89, 0x50, 0, 1])), []);
+  assert.deepEqual(checkFile("a.png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1])), []);
   for (const [name, data] of [
-    ["plan&research/x.md", b("x")], ["forks/a/b.c", b("x")], ["a.exe", b("x")], ["tool", Buffer.from([0x4d, 0x5a, 0x90])],
+    ["plan&research/x.md", b("x")], ["sub/Plan&Research/x.md", b("x")], ["PLAN&R~1/x.md", b("x")], ["s.png", b("not a png")],
+    ["big.txt", b("version https://git-lfs.github.com/spec/v1\n")], ["forks/a/b.c", b("x")], ["a.exe", b("x")], ["tool", Buffer.from([0x4d, 0x5a, 0x90])],
     ["x", Buffer.from([0x7f, 0x45, 0x4c, 0x46])], ["x.txt", Buffer.from([0x64, 0x86, 1, 2])], ["big.txt", Buffer.alloc(MAX_BYTES + 1, 97)],
     ["a.txt", b(token)], ["a.txt", b("sk-ant-" + "a".repeat(24))], ["k", b("-----BEGIN RSA " + "PRIVATE KEY-----")],
     ["a.txt", Buffer.from(token, "utf16le")], [".claude/guard.local.json", b("{}")], [".claude/settings.local.json", b("{}")],
@@ -264,6 +299,19 @@ test("the gate checks git objects: history, index and the pushed range", () => {
   git("replace", git("rev-parse", "HEAD:g.txt"), cleanBlob);
   assert.equal(push(dirty), 1);
   assert.notEqual(check(["--pre-push"], "garbage\n").status, 0);
+  // Tags on blobs, trees and other tags; identities without a dot.
+  git("replace", "-d", git("rev-parse", `${dirty}:g.txt`));
+  const leak = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: dir, input: token, encoding: "utf8" }).trim();
+  assert.equal(push(leak), 1);
+  assert.equal(push(git("rev-parse", `${dirty}^{tree}`)), 1);
+  git("tag", "-a", "toblob", "-m", "x", leak);
+  assert.equal(push(git("rev-parse", "toblob")), 1);
+  git("tag", "-a", "outer", "-m", "x", "bad");
+  assert.equal(push(git("rev-parse", "outer")), 1);
+  git("reset", "-q", "--hard", first);
+  execFileSync("git", ["-c", "user.name=x", "-c", "user.email=me@MYPC", "commit", "-q", "--allow-empty", "-m", "x"], { cwd: dir });
+  assert.equal(push(git("rev-parse", "HEAD")), 1);
+  git("reset", "-q", "--hard", first);
   fs.rmSync(bare, { recursive: true, force: true });
 
   // Symbolic links, including a type change of an existing file.
@@ -272,4 +320,42 @@ test("the gate checks git objects: history, index and the pushed range", () => {
   git("update-index", "--add", "--cacheinfo", `120000,${blob},a.txt`);
   assert.equal(check(["--staged"]).status, 1);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("the installed gate also guards orphan branches and linked worktrees", () => {
+  const dir = tmp("install-");
+  const git = (cwd, ...a) => spawnSync("git", ["-c", "user.name=x", "-c", "user.email=1+x@users.noreply.github.com", ...a], { cwd, encoding: "utf8" });
+  git(dir, "init", "-q", "-b", "main");
+  fs.mkdirSync(path.join(dir, "tools/guard"), { recursive: true });
+  for (const f of ["check-files.mjs", "install-hooks.mjs"]) fs.copyFileSync(path.join(import.meta.dirname, f), path.join(dir, "tools/guard", f));
+  fs.mkdirSync(path.join(dir, ".claude"));
+  fs.writeFileSync(path.join(dir, ".claude/guard.local.json"), JSON.stringify({ privateStrings: ["zebra-secret"] }));
+  fs.writeFileSync(path.join(dir, ".gitignore"), ".claude/\n");
+  git(dir, "config", "core.hooksPath", ".githooks");
+  assert.equal(spawnSync(process.execPath, ["tools/guard/install-hooks.mjs"], { cwd: dir }).status, 0);
+  assert.equal(spawnSync(process.execPath, ["tools/guard/install-hooks.mjs", "--check"], { cwd: dir }).status, 0);
+  assert.equal(git(dir, "config", "core.hooksPath").stdout, "");
+  git(dir, "add", "-A");
+  const firstCommit = git(dir, "commit", "-q", "-m", "x");
+  assert.equal(firstCommit.status, 0, firstCommit.stderr);
+
+  const linked = path.join(dir, "..", path.basename(dir) + "-linked");
+  git(dir, "worktree", "add", "-q", "-b", "side", linked);
+  fs.writeFileSync(path.join(linked, "a.txt"), "Zebra-Secret");
+  git(linked, "add", "-A");
+  assert.notEqual(git(linked, "commit", "-q", "-m", "x").status, 0, "worktree commit must be refused");
+
+  const bare = tmp("install-bare-");
+  git(bare, "init", "-q", "--bare");
+  git(dir, "switch", "-q", "--orphan", "pages");
+  fs.writeFileSync(path.join(dir, "b.txt"), token);
+  git(dir, "add", "b.txt");
+  assert.notEqual(git(dir, "commit", "-q", "-m", "x").status, 0, "orphan branch commit must be refused");
+  git(dir, "rm", "-q", "--cached", "b.txt");
+  fs.writeFileSync(path.join(dir, "c.txt"), "fine");
+  git(dir, "add", "c.txt");
+  assert.equal(git(dir, "commit", "-q", "-m", "x").status, 0);
+  assert.equal(git(dir, "push", "-q", bare, "HEAD:refs/heads/ok").status, 0);
+  assert.notEqual(git(dir, "push", "-q", bare, "HEAD:refs/heads/zebra-secret").status, 0, "private ref name must be refused");
+  for (const d of [linked, bare, dir]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 });
 });

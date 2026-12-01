@@ -11,7 +11,8 @@ use std::fmt::{self, Write as _};
 
 use iced_x86::{Decoder, DecoderOptions, FlowControl, Formatter, Instruction, IntelFormatter, OpKind};
 use object::{
-    Object, ObjectSection, ObjectSymbol, RelocationKind, RelocationTarget, SectionKind, SymbolKind,
+    Object, ObjectComdat, ObjectSection, ObjectSymbol, RelocationKind, RelocationTarget, SectionKind,
+    SymbolFlags, SymbolKind,
 };
 
 #[derive(Debug)]
@@ -114,8 +115,15 @@ impl Module {
         if !matches!(file.format(), object::BinaryFormat::Coff | object::BinaryFormat::Elf) {
             return Err(LiftError::Object(format!("{:?} objects are not supported", file.format())));
         }
+        // COMDAT sections may be discarded in favour of another object's copy.
+        let comdat: BTreeSet<usize> = file.comdats().flat_map(|c| c.sections()).map(|s| s.0).collect();
+        // The linker calls an IFUNC's resolver and then whatever it returns.
+        let ifunc = |sym: &object::Symbol<'_, '_>| matches!(sym.flags(), SymbolFlags::Elf { st_info, .. } if st_info.st_type() == object::elf::STT_GNU_IFUNC);
         let mut sections = HashMap::new();
         for s in file.sections() {
+            if s.address() != 0 {
+                return Err(LiftError::Object(format!("section {} has a nonzero address", s.index().0)));
+            }
             let mut relocs = BTreeMap::new();
             for (off, r) in s.relocations() {
                 let target = match r.target() {
@@ -126,6 +134,10 @@ impl Module {
                             None => Target::Refused(format!(
                                 "reference to `{name}`, which is not defined in this object"
                             )),
+                            Some(_) if ifunc(&sym) => Target::Refused(format!("`{name}` is an IFUNC")),
+                            Some(sec) if comdat.contains(&sec.0) => {
+                                Target::Refused(format!("`{name}` is in a COMDAT section"))
+                            }
                             Some(_) if sym.is_weak() => {
                                 Target::Refused(format!("`{name}` is weak and may be replaced at link time"))
                             }
@@ -180,7 +192,7 @@ impl Module {
             }
         }
         let mut functions: BTreeMap<String, Option<(usize, u64)>> = BTreeMap::new();
-        for s in file.symbols().filter(|s| s.is_definition() && s.kind() == SymbolKind::Text) {
+        for s in file.symbols().filter(|s| s.is_definition() && s.kind() == SymbolKind::Text && !ifunc(s)) {
             let (Ok(name), Some(sec)) = (s.name(), s.section_index()) else { continue };
             let here = (sec.0, s.address());
             if sections.get(&sec.0).is_some_and(|x: &Section| x.is_text) {

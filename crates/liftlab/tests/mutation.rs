@@ -103,6 +103,25 @@ const RUNTIME_REVIEW: &[(&str, &str, &str)] = &[
         "    c->r[4] -= 8;\n    ST64(c->r[4], v);",
         "    ST64(c->r[4], v);\n    c->r[4] -= 8;",
     ),
+    ("cf-trap-removed", "#define CF lift_rf(c, c->cf, U_CF)", "#define CF (c->cf)"),
+    ("pf-trap-removed", "#define PF lift_rf(c, c->pf, U_PF)", "#define PF (c->pf)"),
+    ("sf-trap-removed", "#define SF lift_rf(c, c->sf, U_SF)", "#define SF (c->sf)"),
+    ("idiv16-limit", "if (q > limit) lift_trap", "if (w != 16 && q > limit) lift_trap"),
+    ("idiv64-limit", "if (q > limit) lift_trap", "if (w != 64 && q > limit) lift_trap"),
+    ("idiv-negative-limit", "- 1 + (neg_n != neg_d)", "- 1 + (neg_n == neg_d)"),
+    ("div16-range", "if (hi >= d) lift_trap", "if (w != 16 && hi >= d) lift_trap"),
+    ("div64-range", "if (hi >= d) lift_trap", "if (w != 64 && hi >= d) lift_trap"),
+    (
+        "shl-clobbers-rbx",
+        "    r = k >= w ? 0 : (a << k) & lift_mask(w);",
+        "    r = k >= w ? 0 : (a << k) & lift_mask(w); c->r[3] ^= 1;",
+    ),
+    (
+        "mul-clobbers-rcx",
+        "    lift_co(c, lost, lost);\n    c->undef |= U_SF | U_ZF | U_PF;\n}",
+        "    lift_co(c, lost, lost); c->r[1] = 0;\n    c->undef |= U_SF | U_ZF | U_PF;\n}",
+    ),
+    ("idiv-by-minus-one", "if (neg_d) d = (0 - d) & m;", "if (neg_d && d != m) d = (0 - d) & m;"),
     ("ret-check-removed", "if (c->ret_to != ret_to || c->r[4] != sp)", "if (0 && sp)"),
 ];
 

@@ -20,6 +20,14 @@ written for this project**.
 If a task needs an input that breaks these limits, mark that task BLOCKED and carry on
 with independent work.
 
+## Phases
+
+A phase may not start while any item of an earlier phase is open. The ledger is
+`docs/phases.json`; `node tools/phase/phase.mjs` checks it and CI enforces it. Close an item
+only as `done` with evidence, or `dropped` with a reason and the owner's decision. New work
+found in an earlier phase reopens that phase. Do not move items to a later phase to get past
+the gate.
+
 ## Evidence
 
 Label significant technical statements: VERIFIED, REPRODUCED, DOCUMENTED, INFERRED,
@@ -35,10 +43,11 @@ pass" are observations, not proof of correctness; say what the tests cover.
 | All tests | `cargo test` (needs `clang`; override with `LIFTLAB_CLANG`) |
 | Fast tests | `cargo test --test differential --test oracle --test refusal` |
 | Mutation check | `cargo test --test mutation -- --nocapture` (about 40 s on 20 cores) |
-| Guard tests | `node --test tools/guard/guard.test.mjs` |
+| Guard and phase tests | `node --test tools/guard/guard.test.mjs tools/phase/phase.test.mjs` |
+| Phase gate | `node tools/phase/phase.mjs` |
 | Repository gate | `node tools/guard/check-files.mjs --history` (also `--staged`, `--all`) |
 
-After cloning: `git config core.hooksPath .githooks`.
+After cloning, and after changing the gate: `node tools/guard/install-hooks.mjs`.
 
 ## Layout
 

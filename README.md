@@ -54,7 +54,7 @@ compatibility layer or a general decompiler, and speed has not been a goal.
 Windows, Rust stable, Clang, Node.js 22+:
 
 ```
-git config core.hooksPath .githooks
+node tools/guard/install-hooks.mjs
 cargo test
 cargo run -- lift path/to/your.obj function_name
 ```

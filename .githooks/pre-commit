@@ -1,2 +1,0 @@
-#!/bin/sh
-exec node tools/guard/check-files.mjs --staged

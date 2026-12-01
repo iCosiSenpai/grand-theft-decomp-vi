@@ -2,19 +2,20 @@
 // working tree, so what is checked is what would be published.
 //   --staged             every file in the index
 //   --all                every file in HEAD
-//   --history [range]    every file version and author in the range (default HEAD)
+//   --history [tips]     every file version and author reachable (default HEAD)
 //   --pre-push           the commits described on stdin by git's pre-push hook
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 export const MAX_BYTES = 1024 * 1024;
-const FORBIDDEN_DIRS = ["plan&research/", "forks/", "target/", "build/"];
+const FORBIDDEN_DIRS = ["plan&research", "forks"]; // at any depth
+const GENERATED = ["target/", "build/"];
 const FORBIDDEN_EXT = new Set(
   "exe dll sys obj o lib a pdb so dylib xex xvc xsp msixvc pkg pup elf prx sprx rpf iso bin img dmp mdmp rar zip 7z pem pfx key"
     .split(" ").map((e) => `.${e}`),
 );
-const BINARY_OK = new Set([".png", ".ico"]);
+const BINARY_OK = { ".png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], ".ico": [0, 0, 1, 0] };
 const MAGIC = [
   ["PE/COFF image", [0x4d, 0x5a]], ["x86-64 COFF object", [0x64, 0x86]], ["ELF image", [0x7f, 0x45, 0x4c, 0x46]],
   ["XEX image", [0x58, 0x45, 0x58, 0x32]], ["zip archive", [0x50, 0x4b, 0x03, 0x04]],
@@ -46,14 +47,18 @@ export function checkFile(name, data, privateStrings = [], mode = "100644") {
   const ext = path.posix.extname(lower);
   if (mode === "120000") problems.push("is a symbolic link");
   if (mode === "160000") problems.push("is a submodule");
-  if (FORBIDDEN_DIRS.some((d) => lower.startsWith(d))) problems.push("belongs to a private or generated directory");
+  const components = lower.split("/");
+  if (components.some((c) => FORBIDDEN_DIRS.includes(c)) || GENERATED.some((d) => lower.startsWith(d))) problems.push("belongs to a private or generated directory");
+  if (components.some((c) => /~\d/.test(c))) problems.push("looks like an 8.3 short name");
   if (FORBIDDEN_EXT.has(ext)) problems.push(`forbidden file type ${ext}`);
   if (/(?:^|\/)(?:guard\.local|settings\.local)\.json$/.test(lower)) problems.push("is local configuration");
   if (data.length > MAX_BYTES) problems.push(`larger than ${MAX_BYTES} bytes`);
   for (const [label, magic] of MAGIC) {
     if (data.length >= magic.length && magic.every((b, i) => data[i] === b)) problems.push(`content is a ${label}`);
   }
-  if (!BINARY_OK.has(ext) && data.includes(0)) problems.push("is binary or UTF-16; text must be UTF-8");
+  const signature = BINARY_OK[ext];
+  if (signature ? !signature.every((b, i) => data[i] === b) : data.includes(0)) problems.push("is binary, UTF-16 or not what its extension says");
+  if (data.subarray(0, 40).toString("latin1").startsWith("version https://git-lfs")) problems.push("is a Git LFS pointer");
   if (data.length > MAX_BYTES) return problems; // already refused; do not scan it
   const text = `${name}\n${data.toString("utf8")}\n${data.includes(0) ? data.toString("utf16le") : ""}`;
   for (const [label, re] of SECRETS) if (re.test(text)) problems.push(`contains what looks like a ${label}`);
@@ -100,17 +105,40 @@ function metadata(label, text, priv) {
   return problems;
 }
 
-/** Every distinct (path, blob) in the given commits, plus author and message problems. */
-function history(revArgs, priv) {
+/** Author, committer and tagger must be noreply addresses, dotted or not. */
+function identities(label, raw) {
+  const header = raw.slice(0, raw.indexOf("\n\n"));
+  return [...header.matchAll(/^(author|committer|tagger) (.*)$/gm)]
+    .filter(([, , who]) => !isNoReply(/<([^>]*)>/.exec(who)?.[1] ?? ""))
+    .map(([, role]) => `${label}: ${role} email is not a noreply address`);
+}
+
+/** Follows a pushed object through any number of tags to commits, trees or blobs. */
+function peel(sha, found, problems, priv, depth = 0) {
+  const type = git(["cat-file", "-t", sha]).toString().trim();
+  if (type === "commit") found.commits.push(sha);
+  else if (type === "tree") found.entries.push(...tree(sha));
+  else if (type === "blob") found.entries.push({ mode: "100644", sha, name: "tagged blob" });
+  else if (type === "tag" && depth < 16) {
+    const raw = git(["cat-file", "tag", sha]).toString();
+    const label = `tag ${sha.slice(0, 10)}`;
+    problems.push(...metadata(label, raw, priv), ...identities(label, raw));
+    peel(/^object ([0-9a-f]+)$/m.exec(raw)[1], found, problems, priv, depth + 1);
+  } else throw new Error(`cannot inspect ${type} ${sha}`);
+}
+
+/** Every distinct (path, blob) reachable from the tips, plus metadata problems. */
+function history(tips, priv) {
   const problems = [];
-  const entries = new Map();
-  for (const rev of revArgs.filter((r) => /^[0-9a-f]{40,64}$/.test(r))) {
-    if (git(["cat-file", "-t", rev]).toString().trim() === "tag") problems.push(...metadata(`tag ${rev.slice(0, 10)}`, git(["cat-file", "tag", rev]).toString(), priv));
-  }
-  const commits = git(["rev-list", ...revArgs]).toString().split("\n").filter(Boolean);
+  const found = { commits: [], entries: [] };
+  for (const t of tips) peel(git(["rev-parse", "--verify", t]).toString().trim(), found, problems, priv);
+  const entries = new Map(found.entries.map((e) => [`${e.sha} ${e.mode} ${e.name}`, e]));
+  const commits = found.commits.length ? git(["rev-list", ...found.commits]).toString().split("\n").filter(Boolean) : [];
   for (const c of commits) {
     // Raw object: author, committer and the whole message, trailers included.
-    problems.push(...metadata(`commit ${c.slice(0, 10)}`, git(["cat-file", "commit", c]).toString(), priv));
+    const raw = git(["cat-file", "commit", c]).toString();
+    const label = `commit ${c.slice(0, 10)}`;
+    problems.push(...metadata(label, raw, priv), ...identities(label, raw));
     for (const e of tree(c)) entries.set(`${e.sha} ${e.mode} ${e.name}`, e);
   }
   return { problems, entries: [...entries.values()], commits: commits.length };
@@ -118,24 +146,27 @@ function history(revArgs, priv) {
 
 const ZERO = /^0+$/;
 /** Whole history of every pushed tip: being on another remote already is no excuse. */
-function pushRanges(stdin) {
+function pushed(stdin, priv) {
   const lines = stdin.split("\n").filter((l) => l.trim()).map((l) => l.trim().split(/\s+/));
   for (const f of lines) if (f.length !== 4 || !/^[0-9a-f]{40,64}$/.test(f[1])) throw new Error("unexpected pre-push input");
-  const tips = lines.map((f) => f[1]).filter((t) => !ZERO.test(t));
-  return tips.length ? tips : null;
+  const live = lines.filter((f) => !ZERO.test(f[1]));
+  const h = live.length ? history(live.map((f) => f[1]), priv) : { problems: [], entries: [], commits: 0 };
+  for (const f of live) for (const p of checkFile(f[2].replace(/^refs\/(?:heads|tags)\//, ""), Buffer.from(""), priv)) h.problems.push(`ref ${f[2]}: ${p}`);
+  return h;
 }
 
 function main([mode, ...rest]) {
   process.chdir(git(["rev-parse", "--show-toplevel"]).toString().trim());
-  const local = ".claude/guard.local.json";
+  // Linked worktrees share the untracked configuration of the main checkout.
+  const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).toString().trim();
+  const local = path.join(path.basename(common) === ".git" ? path.dirname(common) : ".", ".claude/guard.local.json");
   const priv = fs.existsSync(local) ? JSON.parse(fs.readFileSync(local, "utf8")).privateStrings : [];
   if (!Array.isArray(priv) || !priv.every((s) => typeof s === "string" && s)) throw new Error(`${local}: privateStrings must be an array of strings`);
   let entries, failures = [], commits = 0;
   if (mode === "--staged") entries = index();
   else if (mode === "--all") entries = tree("HEAD");
   else if (mode === "--history" || mode === "--pre-push") {
-    const range = mode === "--history" ? (rest.length ? rest : ["HEAD"]) : pushRanges(fs.readFileSync(0, "utf8"));
-    const h = range ? history(range, priv) : { problems: [], entries: [], commits: 0 };
+    const h = mode === "--pre-push" ? pushed(fs.readFileSync(0, "utf8"), priv) : history(rest.length ? rest : ["HEAD"], priv);
     ({ entries, commits } = h);
     failures = h.problems;
   } else {

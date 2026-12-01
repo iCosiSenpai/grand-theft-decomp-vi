@@ -4,7 +4,7 @@ Before anything else: **no game files.** Issues, attachments and pull requests m
 contain or link to commercial game code, assets, dumps, keys, leaked material or ways
 around protection. They will be removed.
 
-1. `git config core.hooksPath .githooks`
+1. `node tools/guard/install-hooks.mjs`
 2. Install Rust (stable), Clang and Node.js 22 or newer. Tests currently target Windows.
 3. `cargo test` and `node --test tools/guard/guard.test.mjs`
 4. Use Conventional Commits and a GitHub noreply address; the push hook checks it.
