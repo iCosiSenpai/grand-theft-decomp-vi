@@ -12,7 +12,9 @@ None of these projects or people is affiliated with this one.
 | [lazy_static](https://github.com/rust-lang-nursery/lazy-static.rs) 1.5.1 | Transitive dependency | MIT OR Apache-2.0 |
 | [LLVM/Clang](https://llvm.org) | Compiles fixtures and lifted code; disassembly cross-checks | See project |
 | [Rust](https://www.rust-lang.org), [Node.js](https://nodejs.org) | Implementation and tooling | See project |
-| [REA](https://github.com/morluto/rea) | Binary inspection during research | MIT |
+| [REA](https://github.com/morluto/rea) with [Ghidra](https://github.com/NationalSecurityAgency/ghidra) 12.2 | Cross-checking disassembly during research | MIT; Apache-2.0 |
+| [Trail of Bits skills](https://github.com/trailofbits/skills) | Review guidance during development, not redistributed | CC-BY-SA-4.0 |
+| Codex CLI (OpenAI) | Independent review | See project |
 
 ## Algorithms
 

@@ -20,7 +20,7 @@ Later experiments should fix them in advance.
   twice so that a nondeterministic fixture fails. Lifted code is built with UBSan traps.
 - **Hardware oracle.** Runtime helpers against the host CPU, 200,000 rounds. For each
   helper the set of undefined flags must match exactly and no other register may change.
-- **Refusals.** 32 instruction cases, 21 relocation and symbol cases, 5 from C, and wrong file types, each matched on the reason given (three accept one of two reasons). 3,000
+- **Refusals.** 32 instruction cases, 22 relocation and symbol cases, 5 from C, and wrong file types, each matched on the reason given (three accept one of two reasons). 3,000
   corrupted objects must not cause a panic.
 - **Mutation.** Planted semantic bugs; each must be caught by the oracle, a trap case or
   the driver. The unmodified code must pass first.
@@ -56,6 +56,8 @@ an Intel x86-64 CPU. The same suite also passed on GitHub's Windows runner with 
   instruction it patches) and prefixes hidden behind REX. Both are refused now.
 - A third review found two more on unusual objects (COFF sections with an address, IFUNC
   symbols) and seven fault checks that no test covered. All are refused or tested now.
+- A review by another vendor's model (Codex) found a relocated NOP that three earlier
+  reviews had missed. It is refused now.
 - Two fixtures contained their own bugs: a division that faults natively, and a read of
   an uninitialised register.
 

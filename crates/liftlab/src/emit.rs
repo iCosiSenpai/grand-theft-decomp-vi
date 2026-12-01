@@ -258,6 +258,8 @@ pub(crate) fn instruction(mut x: Ctx<'_>, ins: &Instruction) -> Out {
     };
 
     match m {
+        // A NOP ignores its operands, so nothing else would look at a relocation inside it.
+        M::Nop | M::Endbr64 if x.relocated(ins) => Err("relocated immediate or displacement".into()),
         M::Nop | M::Endbr64 => Ok(";".into()),
         M::Mov => {
             let v = x.read(ins, 1)?;

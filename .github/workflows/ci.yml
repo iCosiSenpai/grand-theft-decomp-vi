@@ -17,7 +17,7 @@ jobs:
       - run: node --version
       - run: node tools/guard/check-files.mjs --all
       - run: node tools/guard/check-files.mjs --history HEAD
-      - run: node --test tools/guard/guard.test.mjs tools/phase/phase.test.mjs
+      - run: node --test tools/guard/guard.test.mjs tools/phase/phase.test.mjs tools/credits/contributors.test.mjs
       - run: node tools/phase/phase.mjs
       - run: node tools/brand/build.mjs --check
   liftlab:

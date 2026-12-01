@@ -200,6 +200,13 @@ fn relocations_and_symbols() {
         "call g@PLT\nret",
         "is in a COMDAT section",
     );
+    // Found by a Codex review: the relocation rewrites the opcode of a NOP.
+    elf(
+        "nop",
+        ".text\n",
+        ".reloc f, R_X86_64_PC32, f+0x03ebc031\n.byte 0x0f,0x1f,0x05,0x90,0x90,0x90,0x90\nret",
+        "relocated immediate or displacement",
+    );
 }
 
 /// ELF RELA ignores the stored field; only the addend counts.

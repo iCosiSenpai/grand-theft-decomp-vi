@@ -3,13 +3,16 @@
 Nothing here is a promise, and no percentage is given. An item is done when its
 experiment is reproducible.
 
-| Phase | Subject | State |
-|---|---|---|
-| 0 | Guards, instructions, CI, identity | In place, still being hardened |
-| 1 | Survey of recompilation and compatibility projects | First pass done; licences and papers still to be read in full |
-| 2 | Architecture decisions and testing strategy | ADR-0001, ADR-0002 |
-| 3 | Experiments on original programs | EXP-001 recorded |
-| 4+ | Runtime, graphics and tooling experiments | Not started |
+A phase may not start while an earlier one has open items. The ledger is
+[docs/phases.json](docs/phases.json) and CI enforces it.
+
+| Phase | Subject |
+|---|---|
+| 0 | Foundation and agent infrastructure |
+| 1 | Global research ([projects](docs/research/projects.md), [papers](docs/research/papers.md), [comparison](docs/research/comparison.md), [feasibility](docs/research/feasibility.md)) |
+| 2 | Architecture and technical strategy |
+| 3 | Experiments on original programs (EXP-001 exists as the pilot) |
+| 4+ | Implementation, interface, performance, release |
 
 Next experiments:
 

@@ -7,9 +7,195 @@
       "title": "Foundation and agent infrastructure",
       "items": [
         {
-          "id": "P0-00",
-          "title": "Declare every Phase 0 item in this ledger",
-          "state": "open"
+          "id": "P0-01",
+          "title": "Claude Code version, first-party authentication and Max 5x plan verified",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: claude auth status"
+          ]
+        },
+        {
+          "id": "P0-02",
+          "title": "Opus, Sonnet and Haiku answer in headless mode",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: modelUsage"
+          ]
+        },
+        {
+          "id": "P0-03",
+          "title": "Fable advisor and Fable availability",
+          "state": "dropped",
+          "reason": "May be billed as usage credits",
+          "decision": "owner, 2026-12-01: resolve everything except Fable"
+        },
+        {
+          "id": "P0-04",
+          "title": "Web search and fetch verified",
+          "state": "done",
+          "evidence": [
+            "docs/research/coverage.md"
+          ]
+        },
+        {
+          "id": "P0-05",
+          "title": "Hardware and toolchain audit",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: private audit record"
+          ]
+        },
+        {
+          "id": "P0-06",
+          "title": "Dedicated root, operational centre and master directive archived",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: private operational centre"
+          ]
+        },
+        {
+          "id": "P0-07",
+          "title": "AGENTS.md, CLAUDE.md and path rules, loading verified",
+          "state": "done",
+          "evidence": [
+            "AGENTS.md",
+            "CLAUDE.md",
+            ".claude/rules/lifter.md"
+          ]
+        },
+        {
+          "id": "P0-08",
+          "title": "Project skills and agents, visibility verified",
+          "state": "done",
+          "evidence": [
+            ".claude/skills/model-routing/SKILL.md",
+            ".claude/agents/independent-reviewer.md"
+          ]
+        },
+        {
+          "id": "P0-09",
+          "title": "External skills evaluated; two reviewed, installed and one exercised",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: property-based-testing found three oracle gaps, now fixed"
+          ]
+        },
+        {
+          "id": "P0-10",
+          "title": "REA deep analysis with Ghidra 12.2",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: 19 of 19 fixtures found, instruction sequences match the lifter"
+          ]
+        },
+        {
+          "id": "P0-11",
+          "title": "Model routing and per-agent effort",
+          "state": "done",
+          "evidence": [
+            ".claude/skills/model-routing/SKILL.md"
+          ]
+        },
+        {
+          "id": "P0-12",
+          "title": "Ultracode and dynamic workflows evaluated: accepted by the CLI, not enabled by default",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: claude -p --effort ultracode"
+          ]
+        },
+        {
+          "id": "P0-13",
+          "title": "Agent Teams evaluated: no gain over subagents here, not enabled",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: two named teammates run in headless mode"
+          ]
+        },
+        {
+          "id": "P0-14",
+          "title": "Hooks and repository gate, tested and reviewed three times",
+          "state": "done",
+          "evidence": [
+            "tools/guard/guard.test.mjs",
+            ".claude/hooks/guard-rules.mjs",
+            "tools/guard/install-hooks.mjs"
+          ]
+        },
+        {
+          "id": "P0-15",
+          "title": "Anti-hallucination protocol",
+          "state": "done",
+          "evidence": [
+            "AGENTS.md",
+            ".claude/skills/evidence-check/SKILL.md"
+          ]
+        },
+        {
+          "id": "P0-16",
+          "title": "Public repository, CI, rulesets and scanning",
+          "state": "done",
+          "evidence": [
+            ".github/workflows/ci.yml"
+          ]
+        },
+        {
+          "id": "P0-17",
+          "title": "Original identity and README",
+          "state": "done",
+          "evidence": [
+            "tools/brand/build.mjs",
+            "README.md"
+          ]
+        },
+        {
+          "id": "P0-18",
+          "title": "Credits and contributor recognition",
+          "state": "done",
+          "evidence": [
+            "CREDITS.md",
+            "tools/credits/contributors.mjs",
+            ".github/release.yml"
+          ]
+        },
+        {
+          "id": "P0-19",
+          "title": "Verified private backup",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: restore compared"
+          ]
+        },
+        {
+          "id": "P0-20",
+          "title": "Phase gate",
+          "state": "done",
+          "evidence": [
+            "tools/phase/phase.mjs",
+            "tools/phase/phase.test.mjs"
+          ]
+        },
+        {
+          "id": "P0-21",
+          "title": "Cross-model review with Codex",
+          "state": "done",
+          "evidence": [
+            "session check 2026-12-01: codex exec read-only, one confirmed finding",
+            "crates/liftlab/tests/refusal.rs"
+          ]
+        },
+        {
+          "id": "P0-22",
+          "title": "Gemini CLI usable",
+          "state": "dropped",
+          "reason": "Not authenticated on this machine; cross-model review done with Codex",
+          "decision": "owner, 2026-12-01"
+        },
+        {
+          "id": "P0-23",
+          "title": "Social preview uploaded on GitHub",
+          "state": "open",
+          "note": "The owner uploads assets/brand/social-preview.png; check usesCustomOpenGraphImage"
         }
       ]
     },
@@ -18,16 +204,136 @@
       "title": "Global research",
       "items": [
         {
-          "id": "P1-00",
-          "title": "Declare every Phase 1 item in this ledger",
-          "state": "open"
+          "id": "P1-01",
+          "title": "GitHub survey",
+          "state": "open",
+          "evidence": [
+            "docs/research/projects.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-02",
+          "title": "Other forges searched",
+          "state": "open",
+          "evidence": [
+            "docs/research/coverage.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-03",
+          "title": "Seven languages searched",
+          "state": "open",
+          "evidence": [
+            "docs/research/coverage.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-04",
+          "title": "Reference projects acquired and organised without running them",
+          "state": "open",
+          "evidence": [
+            "docs/research/projects.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-05",
+          "title": "Licences read from the clones",
+          "state": "open",
+          "evidence": [
+            "docs/research/projects.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-06",
+          "title": "Selected papers retrieved",
+          "state": "open",
+          "evidence": [
+            "docs/research/papers.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-07",
+          "title": "Cifuentes and Van Emmerik jump-table paper",
+          "state": "dropped",
+          "reason": "Publisher refuses the copy; ISSTA 2024 (B7) read in full instead",
+          "decision": "owner, 2026-12-01"
+        },
+        {
+          "id": "P1-08",
+          "title": "Comparison of approaches, including compatibility layers",
+          "state": "open",
+          "evidence": [
+            "docs/research/comparison.md",
+            "docs/methodology.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-09",
+          "title": "Feasibility assessment",
+          "state": "open",
+          "evidence": [
+            "docs/research/feasibility.md"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
+        },
+        {
+          "id": "P1-10",
+          "title": "Evidence and fact registers",
+          "state": "open",
+          "evidence": [
+            "session check 2026-12-01: private operational centre"
+          ],
+          "note": "Work finished; closes when Phase 1 opens"
         }
       ]
     },
     {
       "id": 2,
       "title": "Architecture and technical strategy",
-      "items": []
+      "items": [
+        {
+          "id": "P2-01",
+          "title": "Measurable objectives",
+          "state": "open"
+        },
+        {
+          "id": "P2-02",
+          "title": "Architecture and module boundaries",
+          "state": "open"
+        },
+        {
+          "id": "P2-03",
+          "title": "Toolchain decision, measured",
+          "state": "open"
+        },
+        {
+          "id": "P2-04",
+          "title": "Testing strategy and quality gates",
+          "state": "open"
+        },
+        {
+          "id": "P2-05",
+          "title": "Research strategy",
+          "state": "open"
+        },
+        {
+          "id": "P2-06",
+          "title": "Experiments designed with criteria fixed in advance",
+          "state": "open"
+        },
+        {
+          "id": "P2-07",
+          "title": "Independent review of the strategy",
+          "state": "open"
+        }
+      ]
     }
   ]
 }
